@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Биесе оферти</title>
+<meta name="theme-color" content="#2A2E52">
+<style>
+  :root{--dark:#2A2E52;--acc:#5F66AE;--grey:#6B7375;--line:#D5D9DA;--soft:#F6F7F7;--bg:#ECEEEE;--err:#B3261E;--in:#FFFBE6}
+  *{box-sizing:border-box} body{margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--dark)}
+  header{position:sticky;top:0;z-index:5;background:var(--dark);color:#fff;border-bottom:3px solid var(--acc)}
+  .bar{max-width:1400px;margin:0 auto;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .bar h1{font-size:16px;margin:0;flex:1} .st{font-size:12px;color:#B9C0C1}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid transparent;padding:7px 12px;font-weight:600;background:var(--soft);color:var(--dark)}
+  button:hover{filter:brightness(.96)}
+  .primary{background:var(--acc);color:#fff} .ghost{background:transparent;color:#fff;border-color:#5b6280}
+  .danger{background:#fdf3f2;color:var(--err)} .sm{padding:3px 8px;font-size:12px}
+  main{max-width:1400px;margin:16px auto;padding:0 16px;display:grid;gap:14px;grid-template-columns:260px 1fr}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .card{background:#fff;border-radius:12px;padding:16px 18px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin:0 0 12px;display:flex;gap:8px;align-items:center}
+  .card h2 span{flex:1}
+  input,select,textarea{font:inherit;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--dark)}
+  input.n{text-align:right} .tin input,.tin select{background:var(--in)}
+  label{font-size:12px;color:var(--grey);display:block;margin-bottom:2px}
+  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+  table{width:100%;border-collapse:collapse} th{background:var(--dark);color:#fff;text-align:left;padding:6px;font-size:11px;font-weight:600;vertical-align:bottom}
+  td{padding:4px 5px;border-bottom:1px solid #eef0f0;vertical-align:middle}
+  .parts td input,.parts td select{padding:4px 5px;font-size:13px;min-width:56px}
+  .parts td.nm input{min-width:180px}
+  .scroll{overflow-x:auto}
+  .list a{display:block;padding:8px 10px;border-radius:8px;color:var(--dark);text-decoration:none;cursor:pointer}
+  .list a:hover{background:var(--soft)} .list a.on{background:var(--acc);color:#fff}
+  .list small{display:block;opacity:.75}
+  .muted{color:var(--grey);font-size:12px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media(max-width:700px){.cols{grid-template-columns:1fr}}
+  .res td{padding:5px 6px} .res td.v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .res tr.tot td{font-weight:700;border-top:2px solid var(--dark)} .res tr.big td{font-size:17px;font-weight:700;color:var(--acc)}
+  .mode{border:2px solid var(--line);border-radius:12px;padding:12px} .mode.sel{border-color:var(--acc)}
+  .mode h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+  .tabs{display:flex;gap:6px;margin-bottom:10px} .tabs button.on{background:var(--dark);color:#fff}
+  .dlg{position:fixed;inset:0;background:rgba(42,46,82,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .dlg[hidden]{display:none} .dlg .b{background:#fff;border-radius:12px;padding:18px;max-width:640px;width:100%}
+  .msg{background:#eef0fb;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px} .msg.err{background:#fdf3f2;color:var(--err)}
+  #print{display:none}
+  @media print{
+    header,main{display:none!important} #print{display:block;font-size:12px;color:#000}
+    #print h1{font-size:18px;margin:0 0 4px} #print table{margin:10px 0} #print th{background:#2A2E52;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #print td,#print th{padding:4px 6px;border-bottom:1px solid #ccc}
+  }
+</style>
+</head>
+<body>
+<header><div class="bar"><h1>Биесе оферти – CNC детайли от МДФ</h1><span class="st" id="st"></span>
+<button class="ghost" id="bSet">Настройки</button><button class="ghost" id="out">Изход</button></div></header>
+<main>
+  <section class="card"><h2><span>Оферти</span><button class="primary sm" id="bNew">+ Нова</button></h2>
+    <div class="list" id="list"></div></section>
+  <div style="display:grid;gap:14px;min-width:0">
+    <section class="card" id="ed"></section>
+  </div>
+</main>
+<div id="print"></div>
+
+<div class="dlg" id="dSet" hidden><div class="b" style="max-width:900px;max-height:90vh;overflow:auto">
+  <h2 style="margin-top:0;font-size:16px">Настройки (важат за всички оферти)</h2>
+  <div id="setBody"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="setCancel">Затвори</button><button class="primary" id="setSave">Запази</button></div>
+</div></div>
+
+<div class="dlg" id="dImp" hidden><div class="b">
+  <h2 style="margin-top:0;font-size:16px">Импорт на детайли</h2>
+  <p class="muted">Постави JSON от извличането във Fusion (списък с детайли) или CSV с колони: детайл; лист мм; бр; контур мм; джоб горе площ; обем; дълбочина; контур; джоб долу площ; обем; дълбочина; контур; отвори.</p>
+  <textarea id="impTxt" rows="10"></textarea>
+  <label style="margin-top:8px"><input type="checkbox" id="impRepl" style="width:auto"> Замени сегашните детайли (иначе се добавят)</label>
+  <div id="impMsg"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="impCancel">Затвори</button><button class="primary" id="impGo">Импортирай</button></div>
+</div></div>
+
+<script src="cloud.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = v => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : 0; };
+const f0 = x => (Math.round(x)).toLocaleString("bg-BG");
+const f1 = x => x.toLocaleString("bg-BG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const f2 = x => x.toLocaleString("bg-BG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = x => f2(x) + " €";
+
+const DEFAULTS = {
+  rateH: 50, rateM: 1.5, fx: 1.95583, vat: 20,
+  loadMin: 2.5, drillSec: 4, flipMin: 1, profFeed: 6000, useProf: 1,
+  stepover: 10, maxAp: 6, onePass: 8,
+  factor: 1.25, camMin: 10, setupMin: 30, finishMin: 2, premium: 20, minCharge: 100,
+  sheetL: 2800, sheetW: 2070,
+  th: [
+    { t: 18, name: "MDF 18", passes: 3, feed: 6000, pfeed: 5000, price: 0 },
+    { t: 22, name: "MDF 22", passes: 4, feed: 6000, pfeed: 5000, price: 0 },
+    { t: 30, name: "MDF 30", passes: 4, feed: 5000, pfeed: 5000, price: 0 },
+    { t: 40, name: "MDF 40", passes: 6, feed: 4000, pfeed: 5000, price: 0 },
+    { t: 3, name: "Хардборд 3", passes: 1, feed: 8000, pfeed: 5000, price: 0 }
+  ]
+};
+const S = () => ({ ...DEFAULTS, ...(Cloud.data.settings || {}), th: (Cloud.data.settings && Cloud.data.settings.th) || DEFAULTS.th });
+
+let cur = null;      // id of the open quote
+let draft = null;    // editable copy
+let saveT = null;
+
+// ---------------- calculation ----------------
+function partCalc(p, s, sets) {
+  const th = s.th.find(x => num(x.t) === num(p.t)) || { passes: 1, feed: 5000, pfeed: 5000 };
+  const q = num(p.qty) * sets;
+  const pfeed = num(th.pfeed) || 5000, feed = num(th.feed) || 5000;
+  const passesFor = d => d <= 0 ? 0 : (d <= num(s.onePass) && !p.small ? 1 : Math.ceil(d / (num(s.maxAp) || 6)));
+  const pocket = (A, V, D, P) => {
+    const n = passesFor(D); if (!n || A <= 0) return 0;
+    const ap = D / n;
+    return q * ((V > 0 ? V : A * D) / ((num(s.stepover) || 10) * ap) + P * n) / pfeed;
+  };
+  const cut = q * num(p.contour) * num(th.passes) / feed;
+  const top = pocket(num(p.topA), num(p.topV), num(p.topD), num(p.topP));
+  const bot = pocket(num(p.botA), num(p.botV), num(p.botD), num(p.botP));
+  const face = num(p.faceD) > 0 ? q * (num(p.faceA) / (num(s.stepover) || 10)) * passesFor(num(p.faceD)) / pfeed : 0;
+  const drill = q * num(p.holes) * num(s.drillSec) / 60;
+  const prof = num(s.useProf) ? q * num(p.prof) / (num(s.profFeed) || 6000) : 0;
+  const flip = num(p.topA) > 100 && num(p.botA) > 100 ? q * num(s.flipMin) : 0;
+  const lm = q * num(p.contour) / 1000;
+  const area = q * num(p.area) / 1e6;
+  return { q, cut, top, bot, face, drill, prof, flip, min: cut + top + bot + face + drill + prof + flip, lm, area };
+}
+function quoteCalc(Q, s) {
+  const sets = Math.max(1, num(Q.sets) || 1);
+  const parts = (Q.parts || []).map(p => ({ p, c: partCalc(p, s, sets) }));
+  const sum = k => parts.reduce((a, x) => a + x.c[k], 0);
+  const byT = {};
+  parts.forEach(({ p, c }) => { const t = num(p.t); byT[t] = byT[t] || { lm: 0, min: 0, area: 0, q: 0 }; byT[t].lm += c.lm; byT[t].min += c.min; byT[t].area += c.area; byT[t].q += c.q; });
+  const sheetA = num(s.sheetL) * num(s.sheetW) / 1e6 || 5.796;
+  const sheets = {}; let sheetsTot = 0, mat = 0;
+  Object.keys(byT).forEach(t => {
+    const given = Q.sheets && Q.sheets[t] !== undefined && Q.sheets[t] !== "" ? num(Q.sheets[t]) : Math.ceil(byT[t].area * 1.25 / sheetA);
+    sheets[t] = given; sheetsTot += given;
+    const th = s.th.find(x => num(x.t) === num(t)); mat += given * (th ? num(th.price) : 0);
+  });
+  const machinePath = sum("min");
+  const machine = machinePath * num(s.factor);
+  const load = sheetsTot * num(s.loadMin);
+  const glue = num(Q.glueMin);
+  const cam = (Q.parts || []).length * num(s.camMin) * (Q.noCam ? 0 : 1);
+  const setup = num(s.setupMin);
+  const finish = sum("q") * num(s.finishMin);
+  const manual = num(Q.manualMin);
+  const hours = (machine + load + glue + cam + setup + finish + manual) / 60;
+  const prem = (Q.premium !== undefined && Q.premium !== "" ? num(Q.premium) : (sets === 1 ? num(s.premium) : 0)) / 100;
+  const lm = sum("lm"), fx = num(s.fx) || 1.95583, vat = num(s.vat) / 100;
+  const matQ = Q.matPrice !== undefined && Q.matPrice !== "" ? num(Q.matPrice) : mat;
+  const A = {}; A.labor = hours * num(s.rateH); A.prem = A.labor * prem; A.work = Math.max(A.labor + A.prem, num(s.minCharge));
+  A.net = A.work + matQ; A.gross = A.net * (1 + vat);
+  const B = {}; B.cut = lm * num(s.rateM) / fx; B.extra = (glue + cam + setup + finish + manual) / 60 * num(s.rateH);
+  B.prem = (B.cut + B.extra) * prem; B.work = Math.max(B.cut + B.extra + B.prem, num(s.minCharge));
+  B.net = B.work + matQ; B.gross = B.net * (1 + vat);
+  const effB = (machine + load) > 0 ? B.cut / ((machine + load) / 60) : 0;
+  const beM = lm > 0 ? (A.labor - B.extra) / lm * fx : 0;
+  return { sets, parts, byT, sheets, sheetsTot, mat: matQ, machinePath, machine, load, glue, cam, setup, finish, manual, hours, prem, lm, A, B, fx, vat, effB, beM, pieces: sum("q") };
+}
+
+// ---------------- list ----------------
+function renderList() {
+  const items = Cloud.data.items || [];
+  $("list").innerHTML = items.map(q => {
+    const r = quoteCalc(q, S()); const v = q.mode === "m" ? r.B.net : r.A.net;
+    return `<a data-id="${esc(q.id)}" class="${q.id === cur ? "on" : ""}"><b>${esc(q.no || "")} ${esc(q.title || "Без име")}</b><small>${esc(q.client || "")} · ${esc(q.date || "")} · ${eur(v)}</small></a>`;
+  }).join("") || `<p class="muted">Няма оферти. Натисни „+ Нова“.</p>`;
+}
+$("list").onclick = e => { const a = e.target.closest("a[data-id]"); if (a) open(a.dataset.id); };
+
+function newQuote() {
+  const items = Cloud.data.items || [];
+  const nmax = items.reduce((m, q) => Math.max(m, parseInt(String(q.no || "").replace(/\D/g, "")) || 0), 0);
+  const q = { id: Cloud.newId("q"), no: String(nmax + 1).padStart(3, "0"), title: "", client: "", date: new Date().toISOString().slice(0, 10), sets: 1, mode: "h", glueMin: 0, manualMin: 0, premium: "", sheets: {}, parts: [], note: "" };
+  Cloud.saveItem(q); open(q.id);
+}
+$("bNew").onclick = newQuote;
+
+function open(id) {
+  cur = id; const q = (Cloud.data.items || []).find(x => x.id === id);
+  draft = q ? JSON.parse(JSON.stringify(q)) : null; renderEd(); renderList();
+}
+function touch() { clearTimeout(saveT); saveT = setTimeout(() => { if (draft) Cloud.saveItem(draft); }, 600); renderRes(); }
+
+// ---------------- editor ----------------
+const PCOLS = [
+  ["name", "Детайл", "t"], ["t", "Лист мм", "sel"], ["qty", "Бр.", "n"], ["contour", "Контур през мм/бр", "n"],
+  ["topA", "Джоб горе площ мм²", "n"], ["topV", "обем мм³", "n"], ["topD", "дълб. мм", "n"], ["topP", "контур мм", "n"],
+  ["botA", "Джоб долу площ мм²", "n"], ["botV", "обем мм³", "n"], ["botD", "дълб. мм", "n"], ["botP", "контур мм", "n"],
+  ["faceA", "Фрезоване до дебелина площ мм²", "n"], ["faceD", "мм", "n"], ["holes", "Отвори/бр", "n"], ["prof", "Профил мм/бр", "n"],
+  ["small", "Фреза ≤4 мм", "cb"], ["area", "Нетна площ мм²/бр", "n"]
+];
+function renderEd() {
+  const el = $("ed");
+  if (!draft) { el.innerHTML = `<h2><span>Оферта</span></h2><p class="muted">Избери или създай оферта.</p>`; return; }
+  const s = S(), q = draft;
+  const thOpts = t => s.th.map(x => `<option value="${esc(x.t)}" ${num(x.t) === num(t) ? "selected" : ""}>${esc(x.t)}</option>`).join("");
+  el.innerHTML = `
+  <h2><span>Оферта № ${esc(q.no)}</span>
+    <button class="sm" id="bImp">Импорт детайли</button><button class="sm" id="bDup">Копие</button>
+    <button class="sm" id="bPrint">Печат / PDF</button><button class="sm danger" id="bDel">Изтрий</button></h2>
+  <div class="grid tin">
+    <div><label>№</label><input data-f="no" value="${esc(q.no)}"></div>
+    <div style="grid-column:span 2"><label>Поръчка / описание</label><input data-f="title" value="${esc(q.title)}"></div>
+    <div><label>Клиент</label><input data-f="client" value="${esc(q.client)}"></div>
+    <div><label>Дата</label><input type="date" data-f="date" value="${esc(q.date)}"></div>
+    <div><label>Брой комплекти</label><input class="n" data-f="sets" value="${esc(q.sets)}"></div>
+    <div><label>Залепване (мин)</label><input class="n" data-f="glueMin" value="${esc(q.glueMin)}"></div>
+    <div><label>Друг ръчен труд (мин)</label><input class="n" data-f="manualMin" value="${esc(q.manualMin)}"></div>
+    <div><label>Надценка % (празно = ${esc(s.premium)}% при 1 брой)</label><input class="n" data-f="premium" value="${esc(q.premium ?? "")}"></div>
+    <div><label>Материал EUR (празно = по листове)</label><input class="n" data-f="matPrice" value="${esc(q.matPrice ?? "")}"></div>
+    <div><label>Без CAM (повторна поръчка)</label><select data-f="noCam"><option value="">не</option><option value="1" ${q.noCam ? "selected" : ""}>да</option></select></div>
+  </div>
+  <div style="margin-top:10px"><label>Бележка</label><input data-f="note" value="${esc(q.note)}"></div>
+  <h2 style="margin-top:18px"><span>Детайли (${(q.parts || []).length} позиции)</span><button class="sm primary" id="bAdd">+ Детайл</button></h2>
+  <div class="scroll"><table class="parts tin"><thead><tr>${PCOLS.map(c => `<th>${c[1]}</th>`).join("")}<th>Мин</th><th></th></tr></thead>
+  <tbody>${(q.parts || []).map((p, i) => `<tr data-i="${i}">${PCOLS.map(([k, , ty]) =>
+    ty === "sel" ? `<td><select data-p="${k}">${thOpts(p[k])}</select></td>` :
+    ty === "cb" ? `<td style="text-align:center"><input type="checkbox" data-p="${k}" ${p[k] ? "checked" : ""} style="width:auto"></td>` :
+    `<td class="${k === "name" ? "nm" : ""}"><input class="${ty === "n" ? "n" : ""}" data-p="${k}" value="${esc(p[k] ?? "")}"></td>`).join("")}
+    <td class="v" data-min="${i}"></td><td><button class="sm danger" data-rm="${i}">✕</button></td></tr>`).join("")}</tbody></table></div>
+  <h2 style="margin-top:18px"><span>Листове по дебелина</span></h2>
+  <div class="grid tin" id="sheets"></div>
+  <div id="res" style="margin-top:16px"></div>`;
+  el.querySelectorAll("[data-f]").forEach(inp => inp.oninput = inp.onchange = () => {
+    const k = inp.dataset.f; draft[k] = k === "noCam" ? !!inp.value : inp.value; touch();
+  });
+  el.querySelectorAll("[data-p]").forEach(inp => inp.oninput = inp.onchange = () => {
+    const i = +inp.closest("tr").dataset.i, k = inp.dataset.p;
+    draft.parts[i][k] = inp.type === "checkbox" ? inp.checked : (k === "name" ? inp.value : inp.value);
+    if (k === "t") renderSheets();
+    touch();
+  });
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { draft.parts.splice(+b.dataset.rm, 1); touch(); renderEd(); });
+  $("bAdd").onclick = () => { draft.parts = draft.parts || []; draft.parts.push({ name: "", t: 18, qty: 1, contour: 0 }); touch(); renderEd(); };
+  $("bImp").onclick = () => { $("impTxt").value = ""; $("impMsg").innerHTML = ""; $("dImp").hidden = false; };
+  $("bDup").onclick = () => { const c = JSON.parse(JSON.stringify(draft)); c.id = Cloud.newId("q"); c.no = c.no + "-копие"; c.date = new Date().toISOString().slice(0, 10); Cloud.saveItem(c); open(c.id); };
+  $("bPrint").onclick = () => { renderPrint(); window.print(); };
+  const bd = $("bDel"); bd.onclick = () => {
+    if (bd.dataset.sure) { Cloud.deleteItem(draft.id); cur = null; draft = null; renderEd(); renderList(); return; }
+    bd.dataset.sure = "1"; bd.textContent = "Сигурно? Натисни пак"; setTimeout(() => { if (bd.isConnected) { delete bd.dataset.sure; bd.textContent = "Изтрий"; } }, 4000);
+  };
+  renderSheets(); renderRes();
+}
+function renderSheets() {
+  const s = S(), r = quoteCalc(draft, s);
+  $("sheets").innerHTML = Object.keys(r.byT).sort((a, b) => b - a).map(t => {
+    const th = s.th.find(x => num(x.t) === num(t));
+    const v = draft.sheets && draft.sheets[t] !== undefined ? draft.sheets[t] : "";
+    return `<div><label>${esc(th ? th.name : t + " мм")} – листове (празно = ${Math.ceil(r.byT[t].area * 1.25 / (num(s.sheetL) * num(s.sheetW) / 1e6))} по площ +25%)</label><input class="n" data-sh="${esc(t)}" value="${esc(v)}"></div>`;
+  }).join("") || `<p class="muted">Добави детайли.</p>`;
+  $("sheets").querySelectorAll("[data-sh]").forEach(inp => inp.oninput = () => { draft.sheets = draft.sheets || {}; if (inp.value === "") delete draft.sheets[inp.dataset.sh]; else draft.sheets[inp.dataset.sh] = inp.value; touch(); });
+}
+function renderRes() {
+  if (!draft || !$("res")) return;
+  const s = S(), r = quoteCalc(draft, s);
+  r.parts.forEach(({ c }, i) => { const td = document.querySelector(`[data-min="${i}"]`); if (td) td.textContent = f1(c.min); });
+  const row = (a, b, cls) => `<tr class="${cls || ""}"><td>${a}</td><td class="v">${b}</td></tr>`;
+  const bgn = x => f2(x * r.fx) + " лв";
+  const modeCard = (key, title, lines) => `<div class="mode ${draft.mode === key ? "sel" : ""}"><h3><label style="display:inline;color:inherit;font-size:inherit"><input type="radio" name="mode" value="${key}" ${draft.mode === key ? "checked" : ""} style="width:auto"> ${title}</label></h3><table class="res">${lines}</table></div>`;
+  $("res").innerHTML = `
+  <div class="cols">
+    <div><h2><span>Време</span></h2><table class="res">
+      ${row("Машинно по траекторията", f0(r.machinePath) + " мин")}
+      ${row(`Машинно реално (×${esc(s.factor)})`, f0(r.machine) + " мин")}
+      ${row(`Товарене/разтоварване (${r.sheetsTot} листа)`, f0(r.load) + " мин")}
+      ${row("Залепване", f0(r.glue) + " мин")}
+      ${row(`Програмиране CAM (${(draft.parts || []).length} поз.)`, f0(r.cam) + " мин")}
+      ${row("Настройка на машината", f0(r.setup) + " мин")}
+      ${row(`Почистване / шлайфане (${f0(r.pieces)} бр.)`, f0(r.finish) + " мин")}
+      ${row("Друг ръчен труд", f0(r.manual) + " мин")}
+      ${row("ОБЩО", f2(r.hours) + " ч", "tot")}
+      ${row("Линейни метри контур", f1(r.lm) + " м")}
+      ${row("Материал", eur(r.mat))}
+    </table>
+    <p class="muted">При ставка ${esc(s.rateM)} лв/м машината излиза ${f2(r.effB)} €/ч. Равенство с ${esc(s.rateH)} €/ч е при ${f2(r.beM)} лв/м.</p></div>
+    <div style="display:grid;gap:12px">
+      ${modeCard("h", "А: на час", row("Труд (" + f2(r.hours) + " ч × " + esc(s.rateH) + " €)", eur(r.A.labor)) + row("Надценка " + f0(r.prem * 100) + "%", eur(r.A.prem)) + row("Труд (мин. " + esc(s.minCharge) + " €)", eur(r.A.work)) + row("Материал", eur(r.mat)) + row("Без ДДС", eur(r.A.net), "tot") + row("ДДС " + esc(s.vat) + "%", eur(r.A.gross - r.A.net)) + row("С ДДС", eur(r.A.gross), "big") + row("Без ДДС в лева", bgn(r.A.net)))}
+      ${modeCard("m", "Б: на линеен метър", row("Рязане (" + f1(r.lm) + " м × " + esc(s.rateM) + " лв)", eur(r.B.cut)) + row("CAM, настройка, почистване, залепване, ръчен труд", eur(r.B.extra)) + row("Надценка " + f0(r.prem * 100) + "%", eur(r.B.prem)) + row("Труд (мин. " + esc(s.minCharge) + " €)", eur(r.B.work)) + row("Материал", eur(r.mat)) + row("Без ДДС", eur(r.B.net), "tot") + row("ДДС " + esc(s.vat) + "%", eur(r.B.gross - r.B.net)) + row("С ДДС", eur(r.B.gross), "big") + row("Без ДДС в лева", bgn(r.B.net)))}
+    </div>
+  </div>`;
+  $("res").querySelectorAll("input[name=mode]").forEach(rb => rb.onchange = () => { draft.mode = rb.value; touch(); });
+}
+
+// ---------------- print ----------------
+function renderPrint() {
+  const s = S(), r = quoteCalc(draft, s), M = draft.mode === "m" ? r.B : r.A;
+  $("print").innerHTML = `<h1>Оферта № ${esc(draft.no)}</h1>
+  <div>${esc(draft.date)} · ${esc(draft.client)}</div><div><b>${esc(draft.title)}</b> · ${esc(r.sets)} компл.</div>
+  <table><thead><tr><th>Детайл</th><th>Лист мм</th><th>Бр.</th></tr></thead><tbody>
+  ${r.parts.map(({ p, c }) => `<tr><td>${esc(p.name)}</td><td>${esc(p.t)}</td><td>${f0(c.q)}</td></tr>`).join("")}</tbody></table>
+  <table><tbody>
+  <tr><td>Изработка на CNC (фрезоване, програмиране, обработка)</td><td style="text-align:right">${eur(M.work)}</td></tr>
+  <tr><td>Материал</td><td style="text-align:right">${eur(r.mat)}</td></tr>
+  <tr><td><b>Общо без ДДС</b></td><td style="text-align:right"><b>${eur(M.net)}</b></td></tr>
+  <tr><td>ДДС ${esc(s.vat)}%</td><td style="text-align:right">${eur(M.gross - M.net)}</td></tr>
+  <tr><td><b>Общо с ДДС</b></td><td style="text-align:right"><b>${eur(M.gross)}</b></td></tr></tbody></table>
+  ${draft.note ? `<p>${esc(draft.note)}</p>` : ""}`;
+}
+
+// ---------------- import ----------------
+function parseImport(txt) {
+  txt = txt.trim(); if (!txt) throw new Error("Няма текст");
+  if (txt[0] === "[" || txt[0] === "{") {
+    let j = JSON.parse(txt); if (!Array.isArray(j)) j = j.parts || [];
+    return j.map(o => {
+      const T = num(o.sheetT ?? o.t), model = num(o.T);
+      const face = o.layer || !model || T <= 3 || model >= T - 0.5 ? 0 : T - model;
+      return {
+        name: (o.name || o.body || o.pos || "") + (o.layer ? " – " + String(o.layer).replace("layer", "слой") : ""), order: o.order || "",
+        t: T, qty: num(o.qty) || 1, contour: Math.round(num(o.through_len ?? o.contour)),
+        topA: Math.round(num(o.top_area ?? o.topA)), topV: Math.round(num(o.top_vol ?? o.topV)), topD: num(o.top_dmax ?? o.topD), topP: Math.round(num(o.top_perim ?? o.topP)),
+        botA: Math.round(num(o.bot_area ?? o.botA)), botV: Math.round(num(o.bot_vol ?? o.botV)), botD: num(o.bot_dmax ?? o.botD), botP: Math.round(num(o.bot_perim ?? o.botP)),
+        faceA: o.faceA !== undefined ? num(o.faceA) : (face ? Math.round(num(o.sil_area)) : 0), faceD: o.faceD !== undefined ? num(o.faceD) : face,
+        holes: num(o.holes), prof: Math.round(num(o.prof_len ?? o.prof)), small: false, area: Math.round(num(o.sil_area ?? o.area))
+      };
+    });
+  }
+  const lines = txt.split(/\r?\n/).filter(l => l.trim());
+  const sep = lines[0].includes(";") ? ";" : lines[0].includes("\t") ? "\t" : ",";
+  const rows = lines.map(l => l.split(sep));
+  if (isNaN(num(rows[0][2])) || !/\d/.test(rows[0][2] || "")) rows.shift();
+  return rows.map(c => ({ name: c[0] || "", t: num(c[1]), qty: num(c[2]) || 1, contour: num(c[3]), topA: num(c[4]), topV: num(c[5]), topD: num(c[6]), topP: num(c[7]), botA: num(c[8]), botV: num(c[9]), botD: num(c[10]), botP: num(c[11]), holes: num(c[12]), faceA: 0, faceD: 0, prof: 0, small: false, area: 0 }));
+}
+$("impCancel").onclick = () => $("dImp").hidden = true;
+$("impGo").onclick = () => {
+  try {
+    const ps = parseImport($("impTxt").value);
+    if (!ps.length) throw new Error("Не са намерени детайли");
+    draft.parts = $("impRepl").checked ? ps : [...(draft.parts || []), ...ps];
+    touch(); renderEd(); $("dImp").hidden = true;
+  } catch (e) { $("impMsg").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+};
+
+// ---------------- settings ----------------
+const SETF = [
+  ["rateH", "Цена на машинен час (€/ч)"], ["rateM", "Цена на линеен метър (лв/м)"], ["fx", "Курс € → лв"], ["vat", "ДДС %"],
+  ["factor", "Коеф. реално/теоретично машинно време"], ["camMin", "CAM програмиране (мин/позиция)"], ["setupMin", "Настройка на машината (мин/поръчка)"],
+  ["finishMin", "Почистване/шлайфане (мин/бр)"], ["premium", "Надценка за 1 брой (%)"], ["minCharge", "Минимална цена на труда (€)"],
+  ["loadMin", "Товарене/разтоварване (мин/лист)"], ["drillSec", "Пробиване (сек/отвор)"], ["flipMin", "Обръщане (мин/бр)"],
+  ["stepover", "Стъпка в джоб (мм)"], ["maxAp", "Макс. дълбочина на проход (мм)"], ["onePass", "Джоб до (мм) на 1 проход"],
+  ["profFeed", "Подаване профилна фреза (мм/мин)"], ["useProf", "Брой профила по ръб (1/0)"], ["sheetL", "Лист дължина (мм)"], ["sheetW", "Лист ширина (мм)"]
+];
+let setDraft = null;
+function renderSet() {
+  const s = setDraft;
+  $("setBody").innerHTML = `<div class="grid tin">${SETF.map(([k, l]) => `<div><label>${l}</label><input class="n" data-s="${k}" value="${esc(s[k])}"></div>`).join("")}</div>
+  <h2 style="font-size:12px;color:var(--acc);text-transform:uppercase;margin:16px 0 8px">По дебелина</h2>
+  <table class="tin"><thead><tr><th>Лист мм</th><th>Име</th><th>Проходи контур</th><th>Подаване контур мм/мин</th><th>Подаване джоб мм/мин</th><th>Цена лист €</th><th></th></tr></thead><tbody>
+  ${s.th.map((t, i) => `<tr data-i="${i}">${["t", "name", "passes", "feed", "pfeed", "price"].map(k => `<td><input class="${k === "name" ? "" : "n"}" data-t="${k}" value="${esc(t[k])}"></td>`).join("")}<td><button class="sm danger" data-trm="${i}">✕</button></td></tr>`).join("")}
+  </tbody></table><button class="sm" id="thAdd" style="margin-top:6px">+ Дебелина</button>`;
+  $("setBody").querySelectorAll("[data-s]").forEach(inp => inp.oninput = () => setDraft[inp.dataset.s] = inp.value);
+  $("setBody").querySelectorAll("[data-t]").forEach(inp => inp.oninput = () => { setDraft.th[+inp.closest("tr").dataset.i][inp.dataset.t] = inp.value; });
+  $("setBody").querySelectorAll("[data-trm]").forEach(b => b.onclick = () => { setDraft.th.splice(+b.dataset.trm, 1); renderSet(); });
+  $("thAdd").onclick = () => { setDraft.th.push({ t: "", name: "", passes: 1, feed: 6000, pfeed: 5000, price: 0 }); renderSet(); };
+}
+$("bSet").onclick = () => { setDraft = JSON.parse(JSON.stringify(S())); delete setDraft.updatedAt; renderSet(); $("dSet").hidden = false; };
+$("setCancel").onclick = () => $("dSet").hidden = true;
+$("setSave").onclick = () => {
+  const o = { ...setDraft }; SETF.forEach(([k]) => o[k] = num(o[k]));
+  o.th = setDraft.th.filter(t => String(t.t).trim() !== "").map(t => ({ t: num(t.t), name: t.name || (t.t + " мм"), passes: num(t.passes), feed: num(t.feed), pfeed: num(t.pfeed), price: num(t.price) }));
+  Cloud.saveSettings(o); $("dSet").hidden = true; renderEd();
+};
+$("out").onclick = () => Cloud.logout();
+
+Cloud.init({
+  owner: "tenevtech-jpg",
+  siteRepo: "biese-oferti",
+  dataRepo: "biese-oferti-danni",
+  dataPath: "data/oferti.json",
+  appId: "bieseoferti",
+  title: "Биесе оферти",
+  defaults: DEFAULTS,
+  onChange: (data, why) => {
+    if (cur && why !== "local") { const q = (data.items || []).find(x => x.id === cur); const focused = document.activeElement && $("ed").contains(document.activeElement);
+      if (!q) { cur = null; draft = null; renderEd(); } else if (!focused) { draft = JSON.parse(JSON.stringify(q)); renderEd(); } }
+    if (why === "local" && draft) renderRes();
+    renderList();
+  },
+  onStatus: s => $("st").textContent = s.state === "busy" ? "Записване…" : s.state === "err" ? "⚠ " + s.lastErr : s.state === "ok" ? "Записано ✓" : ""
+});
+</script>
+</body>
+</html>
