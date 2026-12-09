@@ -42,6 +42,13 @@
   .dlg{position:fixed;inset:0;background:rgba(42,46,82,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
   .dlg[hidden]{display:none} .dlg .b{background:#fff;border-radius:12px;padding:18px;max-width:640px;width:100%}
   .msg{background:#eef0fb;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px} .msg.err{background:#fdf3f2;color:var(--err)}
+  .adjgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  .adj{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}
+  .adj input{font-size:16px;font-weight:600} .adj input::placeholder{color:#9aa1a3;font-weight:600}
+  .adj small{display:block;font-size:11px;color:var(--grey);margin-top:3px;cursor:pointer;min-height:14px}
+  .adj.ovr{border-color:var(--acc);background:#eef0fb} .adj .u{color:#9aa1a3}
+  .offer{border:2px solid var(--acc);border-radius:12px;padding:12px 14px;background:#f7f8fd}
+  .ofr{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} .ofr b{font-size:18px}
   #print{display:none}
   @media print{
     header,main{display:none!important} #print{display:block;font-size:12px;color:#000}
@@ -143,18 +150,20 @@ function quoteCalc(Q, s) {
     sheets[t] = given; sheetsTot += given;
     const th = s.th.find(x => num(x.t) === num(t)); mat += given * (th ? num(th.price) : 0);
   });
+  const ov = Q.ov || {};
+  const pick = (k, auto) => ov[k] !== undefined && String(ov[k]).trim() !== "" ? num(ov[k]) : auto;
   const machinePath = sum("min");
-  const machine = machinePath * num(s.factor);
-  const load = sheetsTot * num(s.loadMin);
-  const glue = num(Q.glueMin);
-  const cam = (Q.parts || []).length * num(s.camMin) * (Q.noCam ? 0 : 1);
-  const setup = num(s.setupMin);
-  const finish = sum("q") * num(s.finishMin);
-  const manual = num(Q.manualMin);
+  const auto = {
+    machine: machinePath * num(s.factor), load: sheetsTot * num(s.loadMin), glue: num(Q.glueMin),
+    cam: (Q.parts || []).length * num(s.camMin) * (Q.noCam ? 0 : 1), setup: num(s.setupMin),
+    finish: sum("q") * num(s.finishMin), manual: num(Q.manualMin), mat: Q.matPrice !== undefined && Q.matPrice !== "" ? num(Q.matPrice) : mat
+  };
+  const machine = pick("machine", auto.machine), load = pick("load", auto.load), glue = pick("glue", auto.glue);
+  const cam = pick("cam", auto.cam), setup = pick("setup", auto.setup), finish = pick("finish", auto.finish), manual = pick("manual", auto.manual);
   const hours = (machine + load + glue + cam + setup + finish + manual) / 60;
   const prem = (Q.premium !== undefined && Q.premium !== "" ? num(Q.premium) : (sets === 1 ? num(s.premium) : 0)) / 100;
   const lm = sum("lm"), fx = num(s.fx) || 1.95583, vat = num(s.vat) / 100;
-  const matQ = Q.matPrice !== undefined && Q.matPrice !== "" ? num(Q.matPrice) : mat;
+  const matQ = pick("mat", auto.mat);
   const A = {}; A.labor = hours * num(s.rateH); A.prem = A.labor * prem; A.work = Math.max(A.labor + A.prem, num(s.minCharge));
   A.net = A.work + matQ; A.gross = A.net * (1 + vat);
   const B = {}; B.cut = lm * num(s.rateM) / fx; B.extra = (glue + cam + setup + finish + manual) / 60 * num(s.rateH);
@@ -162,14 +171,19 @@ function quoteCalc(Q, s) {
   B.net = B.work + matQ; B.gross = B.net * (1 + vat);
   const effB = (machine + load) > 0 ? B.cut / ((machine + load) / 60) : 0;
   const beM = lm > 0 ? (A.labor - B.extra) / lm * fx : 0;
-  return { sets, parts, byT, sheets, sheetsTot, mat: matQ, machinePath, machine, load, glue, cam, setup, finish, manual, hours, prem, lm, A, B, fx, vat, effB, beM, pieces: sum("q") };
+  const M = Q.mode === "m" ? B : A;
+  const offerMat = Math.round(matQ * 100) / 100;
+  const offerPc = Math.ceil((M.work) / sets);
+  const offer = { qty: sets, pc: offerPc, mat: offerMat, total: offerPc * sets + offerMat };
+  offer.gross = offer.total * (1 + vat);
+  return { auto, offer, sets, parts, byT, sheets, sheetsTot, mat: matQ, machinePath, machine, load, glue, cam, setup, finish, manual, hours, prem, lm, A, B, fx, vat, effB, beM, pieces: sum("q") };
 }
 
 // ---------------- list ----------------
 function renderList() {
   const items = Cloud.data.items || [];
   $("list").innerHTML = items.map(q => {
-    const r = quoteCalc(q, S()); const v = q.mode === "m" ? r.B.net : r.A.net;
+    const v = quoteCalc(q, S()).offer.total;
     return `<a data-id="${esc(q.id)}" class="${q.id === cur ? "on" : ""}"><b>${esc(q.no || "")} ${esc(q.title || "Без име")}</b><small>${esc(q.client || "")} · ${esc(q.date || "")} · ${eur(v)}</small></a>`;
   }).join("") || `<p class="muted">Няма оферти. Натисни „+ Нова“.</p>`;
 }
@@ -197,6 +211,11 @@ const PCOLS = [
   ["faceA", "Фрезоване до дебелина площ мм²", "n"], ["faceD", "мм", "n"], ["holes", "Отвори/бр", "n"], ["prof", "Профил мм/бр", "n"],
   ["small", "Фреза ≤4 мм", "cb"], ["area", "Нетна площ мм²/бр", "n"]
 ];
+const ADJ = [
+  ["cam", "Програмиране CAM", "мин"], ["setup", "Настройка на машината", "мин"], ["machine", "Машинно време", "мин"],
+  ["load", "Товарене на листове", "мин"], ["finish", "Почистване / шлайфане", "мин"], ["glue", "Залепване", "мин"],
+  ["manual", "Друг ръчен труд", "мин"], ["mat", "Материал", "€"]
+];
 function renderEd() {
   const el = $("ed");
   if (!draft) { el.innerHTML = `<h2><span>Оферта</span></h2><p class="muted">Избери или създай оферта.</p>`; return; }
@@ -212,14 +231,15 @@ function renderEd() {
     <div><label>Клиент</label><input data-f="client" value="${esc(q.client)}"></div>
     <div><label>Дата</label><input type="date" data-f="date" value="${esc(q.date)}"></div>
     <div><label>Брой комплекти</label><input class="n" data-f="sets" value="${esc(q.sets)}"></div>
-    <div><label>Залепване (мин)</label><input class="n" data-f="glueMin" value="${esc(q.glueMin)}"></div>
-    <div><label>Друг ръчен труд (мин)</label><input class="n" data-f="manualMin" value="${esc(q.manualMin)}"></div>
     <div><label>Надценка % (празно = ${esc(s.premium)}% при 1 брой)</label><input class="n" data-f="premium" value="${esc(q.premium ?? "")}"></div>
-    <div><label>Материал EUR (празно = по листове)</label><input class="n" data-f="matPrice" value="${esc(q.matPrice ?? "")}"></div>
-    <div><label>Без CAM (повторна поръчка)</label><select data-f="noCam"><option value="">не</option><option value="1" ${q.noCam ? "selected" : ""}>да</option></select></div>
+    <div style="grid-column:span 2"><label>Бележка</label><input data-f="note" value="${esc(q.note)}"></div>
   </div>
-  <div style="margin-top:10px"><label>Бележка</label><input data-f="note" value="${esc(q.note)}"></div>
-  <h2 style="margin-top:18px"><span>Детайли (${(q.parts || []).length} позиции)</span><button class="sm primary" id="bAdd">+ Детайл</button></h2>
+  <h2 style="margin-top:18px"><span>Време и материал</span><span class="muted" id="adjTot" style="flex:0 0 auto;text-transform:none;letter-spacing:0"></span></h2>
+  <p class="muted" style="margin:-6px 0 8px">Сивото число е сметнатото. Напиши своя стойност, за да го смениш. Изтрий я, за да се върне сметнатото.</p>
+  <div class="adjgrid">${ADJ.map(([k, l, u]) => `<div class="adj tin"><label>${l} <span class="u">(${u})</span></label><input class="n" data-ov="${k}" value="${esc((q.ov || {})[k] ?? "")}"><small data-auto="${k}"></small></div>`).join("")}</div>
+  <div id="res" style="margin-top:16px"></div>
+  <details style="margin-top:16px" ${(q.parts || []).length ? "" : "open"}><summary style="cursor:pointer;font-weight:600;color:var(--acc)">Технически данни: детайли (${(q.parts || []).length} позиции), листове</summary>
+  <h2 style="margin-top:12px"><span>Детайли</span><button class="sm primary" id="bAdd">+ Детайл</button></h2>
   <div class="scroll"><table class="parts tin"><thead><tr>${PCOLS.map(c => `<th>${c[1]}</th>`).join("")}<th>Мин</th><th></th></tr></thead>
   <tbody>${(q.parts || []).map((p, i) => `<tr data-i="${i}">${PCOLS.map(([k, , ty]) =>
     ty === "sel" ? `<td><select data-p="${k}">${thOpts(p[k])}</select></td>` :
@@ -227,8 +247,9 @@ function renderEd() {
     `<td class="${k === "name" ? "nm" : ""}"><input class="${ty === "n" ? "n" : ""}" data-p="${k}" value="${esc(p[k] ?? "")}"></td>`).join("")}
     <td class="v" data-min="${i}"></td><td><button class="sm danger" data-rm="${i}">✕</button></td></tr>`).join("")}</tbody></table></div>
   <h2 style="margin-top:18px"><span>Листове по дебелина</span></h2>
-  <div class="grid tin" id="sheets"></div>
-  <div id="res" style="margin-top:16px"></div>`;
+  <div class="grid tin" id="sheets"></div></details>`;
+  el.querySelectorAll("[data-ov]").forEach(inp => inp.oninput = () => { draft.ov = draft.ov || {}; draft.ov[inp.dataset.ov] = inp.value; touch(); });
+  el.querySelectorAll("[data-auto]").forEach(sm => sm.onclick = () => { const k = sm.dataset.auto; if (draft.ov) delete draft.ov[k]; const inp = el.querySelector(`[data-ov="${k}"]`); inp.value = ""; touch(); });
   el.querySelectorAll("[data-f]").forEach(inp => inp.oninput = inp.onchange = () => {
     const k = inp.dataset.f; draft[k] = k === "noCam" ? !!inp.value : inp.value; touch();
   });
@@ -265,43 +286,53 @@ function renderRes() {
   const row = (a, b, cls) => `<tr class="${cls || ""}"><td>${a}</td><td class="v">${b}</td></tr>`;
   const bgn = x => f2(x * r.fx) + " лв";
   const modeCard = (key, title, lines) => `<div class="mode ${draft.mode === key ? "sel" : ""}"><h3><label style="display:inline;color:inherit;font-size:inherit"><input type="radio" name="mode" value="${key}" ${draft.mode === key ? "checked" : ""} style="width:auto"> ${title}</label></h3><table class="res">${lines}</table></div>`;
+  ADJ.forEach(([k]) => {
+    const inp = document.querySelector(`[data-ov="${k}"]`); if (!inp) return;
+    const a = r.auto[k]; inp.placeholder = k === "mat" ? f2(a) : f0(a);
+    const set = draft.ov && draft.ov[k] !== undefined && String(draft.ov[k]).trim() !== "";
+    inp.closest(".adj").classList.toggle("ovr", set);
+    const h = document.querySelector(`[data-auto="${k}"]`); if (h) h.textContent = set ? "авто: " + (k === "mat" ? eur(a) : f0(a) + " мин") + " · ↺" : "авто";
+  });
+  const ht = $("adjTot"); if (ht) ht.textContent = f2(r.hours) + " ч · " + f1(r.lm) + " л.м.";
+  const o = r.offer;
+  const cp = (v, txt) => `<button class="sm" data-copy="${esc(v)}" title="Копирай">${txt}</button>`;
   $("res").innerHTML = `
-  <div class="cols">
-    <div><h2><span>Време</span></h2><table class="res">
-      ${row("Машинно по траекторията", f0(r.machinePath) + " мин")}
-      ${row(`Машинно реално (×${esc(s.factor)})`, f0(r.machine) + " мин")}
-      ${row(`Товарене/разтоварване (${r.sheetsTot} листа)`, f0(r.load) + " мин")}
-      ${row("Залепване", f0(r.glue) + " мин")}
-      ${row(`Програмиране CAM (${(draft.parts || []).length} поз.)`, f0(r.cam) + " мин")}
-      ${row("Настройка на машината", f0(r.setup) + " мин")}
-      ${row(`Почистване / шлайфане (${f0(r.pieces)} бр.)`, f0(r.finish) + " мин")}
-      ${row("Друг ръчен труд", f0(r.manual) + " мин")}
-      ${row("ОБЩО", f2(r.hours) + " ч", "tot")}
-      ${row("Линейни метри контур", f1(r.lm) + " м")}
-      ${row("Материал", eur(r.mat))}
-    </table>
-    <p class="muted">При ставка ${esc(s.rateM)} лв/м машината излиза ${f2(r.effB)} €/ч. Равенство с ${esc(s.rateH)} €/ч е при ${f2(r.beM)} лв/м.</p></div>
-    <div style="display:grid;gap:12px">
+  <div class="offer">
+    <h2><span>За приложението за оферти</span></h2>
+    <div class="ofr">
+      <div><label>Количество</label><b>${o.qty}</b> ${cp(o.qty, "⧉")}</div>
+      <div><label>Изработка/бр. (€)</label><b>${f2(o.pc)}</b> ${cp(o.pc.toFixed(2), "⧉")}</div>
+      <div><label>Материал (€)</label><b>${f2(o.mat)}</b> ${cp(o.mat.toFixed(2), "⧉")}</div>
+      <div><label>Сума без ДДС</label><b>${eur(o.total)}</b></div>
+      <div><label>С ДДС ${esc(s.vat)}%</label><b>${eur(o.gross)}</b></div>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Режим: ${draft.mode === "m" ? "на линеен метър" : "на час"}. Изработката е закръглена нагоре до цяло евро.</p>
+  </div>
+  <div class="cols" style="margin-top:12px">
       ${modeCard("h", "А: на час", row("Труд (" + f2(r.hours) + " ч × " + esc(s.rateH) + " €)", eur(r.A.labor)) + row("Надценка " + f0(r.prem * 100) + "%", eur(r.A.prem)) + row("Труд (мин. " + esc(s.minCharge) + " €)", eur(r.A.work)) + row("Материал", eur(r.mat)) + row("Без ДДС", eur(r.A.net), "tot") + row("ДДС " + esc(s.vat) + "%", eur(r.A.gross - r.A.net)) + row("С ДДС", eur(r.A.gross), "big") + row("Без ДДС в лева", bgn(r.A.net)))}
       ${modeCard("m", "Б: на линеен метър", row("Рязане (" + f1(r.lm) + " м × " + esc(s.rateM) + " лв)", eur(r.B.cut)) + row("CAM, настройка, почистване, залепване, ръчен труд", eur(r.B.extra)) + row("Надценка " + f0(r.prem * 100) + "%", eur(r.B.prem)) + row("Труд (мин. " + esc(s.minCharge) + " €)", eur(r.B.work)) + row("Материал", eur(r.mat)) + row("Без ДДС", eur(r.B.net), "tot") + row("ДДС " + esc(s.vat) + "%", eur(r.B.gross - r.B.net)) + row("С ДДС", eur(r.B.gross), "big") + row("Без ДДС в лева", bgn(r.B.net)))}
-    </div>
-  </div>`;
+  </div>
+  <p class="muted">При ${esc(s.rateM)} лв/м машината излиза ${f2(r.effB)} €/ч. Равенство с ${esc(s.rateH)} €/ч е при ${f2(r.beM)} лв/м.</p>`;
   $("res").querySelectorAll("input[name=mode]").forEach(rb => rb.onchange = () => { draft.mode = rb.value; touch(); });
+  $("res").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(String(b.dataset.copy).replace(".", ",")); b.textContent = "✓"; } catch (e) { b.textContent = "!"; }
+    setTimeout(() => b.textContent = "⧉", 1200);
+  });
 }
 
 // ---------------- print ----------------
 function renderPrint() {
-  const s = S(), r = quoteCalc(draft, s), M = draft.mode === "m" ? r.B : r.A;
+  const s = S(), r = quoteCalc(draft, s);
   $("print").innerHTML = `<h1>Оферта № ${esc(draft.no)}</h1>
   <div>${esc(draft.date)} · ${esc(draft.client)}</div><div><b>${esc(draft.title)}</b> · ${esc(r.sets)} компл.</div>
   <table><thead><tr><th>Детайл</th><th>Лист мм</th><th>Бр.</th></tr></thead><tbody>
   ${r.parts.map(({ p, c }) => `<tr><td>${esc(p.name)}</td><td>${esc(p.t)}</td><td>${f0(c.q)}</td></tr>`).join("")}</tbody></table>
   <table><tbody>
-  <tr><td>Изработка на CNC (фрезоване, програмиране, обработка)</td><td style="text-align:right">${eur(M.work)}</td></tr>
-  <tr><td>Материал</td><td style="text-align:right">${eur(r.mat)}</td></tr>
-  <tr><td><b>Общо без ДДС</b></td><td style="text-align:right"><b>${eur(M.net)}</b></td></tr>
-  <tr><td>ДДС ${esc(s.vat)}%</td><td style="text-align:right">${eur(M.gross - M.net)}</td></tr>
-  <tr><td><b>Общо с ДДС</b></td><td style="text-align:right"><b>${eur(M.gross)}</b></td></tr></tbody></table>
+  <tr><td>Изработка на CNC: ${esc(r.offer.qty)} компл. × ${eur(r.offer.pc)}</td><td style="text-align:right">${eur(r.offer.pc * r.offer.qty)}</td></tr>
+  <tr><td>Материал</td><td style="text-align:right">${eur(r.offer.mat)}</td></tr>
+  <tr><td><b>Общо без ДДС</b></td><td style="text-align:right"><b>${eur(r.offer.total)}</b></td></tr>
+  <tr><td>ДДС ${esc(s.vat)}%</td><td style="text-align:right">${eur(r.offer.gross - r.offer.total)}</td></tr>
+  <tr><td><b>Общо с ДДС</b></td><td style="text-align:right"><b>${eur(r.offer.gross)}</b></td></tr></tbody></table>
   ${draft.note ? `<p>${esc(draft.note)}</p>` : ""}`;
 }
 
