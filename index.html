@@ -177,9 +177,17 @@ function quoteCalc(Q, s) {
   const effB = (machine + load) > 0 ? B.cut / ((machine + load) / 60) : 0;
   const beM = lm > 0 ? (A.labor - B.extra) / lm * fx : 0;
   const M = Q.mode === "m" ? B : A;
-  const offerMat = Math.round(matQ * 100) / 100;
-  const offerPc = Math.ceil((M.work) / sets);
-  const offer = { qty: sets, pc: offerPc, mat: offerMat, total: offerPc * sets + offerMat };
+  const r2 = x => Math.round(x * 100) / 100;
+  const offerMat = r2(matQ);
+  const offerPc = Math.ceil((M.work - ship) / sets);   // изработка без транспорта
+  const offer = { qty: sets, pc: offerPc, mat: offerMat, matSh: r2(matSh), matx: r2(matx), ship: r2(ship), total: r2(offerPc * sets + matQ + ship) };
+  // отделни редове за бланката: изработка, материал, крепежи/други, транспорт
+  offer.lines = [
+    { k: "work", desc: "Изработка на CNC", qty: sets, pc: offerPc },
+    { k: "mat", desc: "Материал МДФ (листове)", qty: 1, pc: offer.matSh },
+    { k: "matx", desc: "Крепежи и други материали", qty: 1, pc: offer.matx },
+    { k: "ship", desc: "Транспорт", qty: 1, pc: offer.ship }
+  ].filter(l => l.pc > 0);
   offer.gross = offer.total * (1 + vat);
   return { auto, offer, sets, parts, byT, sheets, sheetsTot, mat: matQ, matSh, matx, ship, machinePath, machine, load, glue, cad, cam, setup, finish, manual, hours, prem, lm, A, B, fx, vat, effB, beM, pieces: sum("q") };
 }
@@ -229,7 +237,7 @@ const SCOLS = [
 const ADJ = [
   ["cad", "Чертане CAD", "мин"], ["cam", "Програмиране CAM", "мин"], ["setup", "Настройка на машината", "мин"], ["machine", "Машинно време", "мин"],
   ["load", "Товарене на листове", "мин"], ["finish", "Почистване / шлайфане", "мин"], ["glue", "Залепване", "мин"],
-  ["manual", "Друг ръчен труд", "мин"], ["mat", "Материал (листове)", "€"], ["matx", "Други материали", "€"], ["ship", "Транспорт", "€"]
+  ["manual", "Друг ръчен труд", "мин"], ["mat", "Материал (листове)", "€"], ["matx", "Крепежи и други материали", "€"], ["ship", "Транспорт", "€"]
 ];
 const mFmt = v => { const x = num(v) / 1000; return x ? String(Math.round(x * 1000) / 1000) : ""; };
 function renderEd() {
@@ -335,7 +343,9 @@ function renderRes() {
     <div class="ofr">
       <div><label>Количество</label><b>${o.qty}</b> ${cp(o.qty, "⧉")}</div>
       <div><label>Изработка/бр. (€)</label><b>${f2(o.pc)}</b> ${cp(o.pc.toFixed(2), "⧉")}</div>
-      <div><label>Материал (€)</label><b>${f2(o.mat)}</b> ${cp(o.mat.toFixed(2), "⧉")}</div>
+      <div><label>Материал МДФ (€)</label><b>${f2(o.matSh)}</b> ${cp(o.matSh.toFixed(2), "⧉")}</div>
+      ${o.matx ? `<div><label>Крепежи и др. (€)</label><b>${f2(o.matx)}</b> ${cp(o.matx.toFixed(2), "⧉")}</div>` : ""}
+      ${o.ship ? `<div><label>Транспорт (€)</label><b>${f2(o.ship)}</b> ${cp(o.ship.toFixed(2), "⧉")}</div>` : ""}
       <div><label>Сума без ДДС</label><b>${eur(o.total)}</b></div>
       <div><label>С ДДС ${esc(s.vat)}%</label><b>${eur(o.gross)}</b></div>
     </div>
@@ -343,7 +353,7 @@ function renderRes() {
       <button class="primary" id="bOffer">➜ Към офертата</button>
       <span class="muted" id="offMsg">${offerNote || "Добавя реда в списъка „За офертата“ (общ с калкулатора) и го копира. После го постави в бланката за оферти."}</span>
     </div>
-    <p class="muted" style="margin:6px 0 0">Режим: ${draft.mode === "m" ? "на линеен метър" : "на час"}. Изработката е закръглена нагоре до цяло евро.${r.ship ? " Транспортът е включен в изработката." : ""}</p>
+    <p class="muted" style="margin:6px 0 0">Режим: ${draft.mode === "m" ? "на линеен метър" : "на час"}. Изработката е закръглена нагоре до цяло евро. В офертата изработката, материалът, крепежите и транспортът влизат на отделни редове.</p>
   </div>
   <div class="cols" style="margin-top:12px">
       ${modeCard("h", "А: на час", row("Труд (" + f2(r.hours) + " ч × " + esc(s.rateH) + " €)", eur(r.A.labor)) + row("Надценка " + f0(r.prem * 100) + "%", eur(r.A.prem)) + row("Труд (мин. " + esc(s.minCharge) + " €)" + (r.ship ? " + транспорт" : ""), eur(r.A.work)) + row("Материал", eur(r.mat)) + row("Без ДДС", eur(r.A.net), "tot") + row("ДДС " + esc(s.vat) + "%", eur(r.A.gross - r.A.net)) + row("С ДДС", eur(r.A.gross), "big") + row("Без ДДС в лева", bgn(r.A.net)))}
@@ -377,16 +387,19 @@ async function sendToOffer(r) {
   const o = r.offer;
   if (!(o.total > 0)) { note("Цената е 0 – няма какво да се добави."); return; }
   clearTimeout(saveT); Cloud.saveItem(draft);
-  const desc = [draft.title || "CNC изработка", "МДФ"].join(" – ") + (draft.no ? ` (Б-${draft.no})` : "");
-  const item = { calcId: "biese-" + draft.id, calcNo: "Б-" + (draft.no || ""), client: (draft.client || "").trim(), desc, unit: "бр.",
-    qty: o.qty, pc: o.pc, mat: o.mat, total: Math.round(o.total * 100) / 100 };
+  const base = draft.title || "CNC детайли от МДФ", tag = draft.no ? ` (Б-${draft.no})` : "";
+  const client = (draft.client || "").trim(), idp = "biese-" + draft.id;
+  const items = o.lines.map(l => ({ calcId: idp + "-" + l.k, calcNo: "Б-" + (draft.no || ""), client, desc: `${l.desc} – ${base}${tag}`,
+    unit: l.k === "work" ? "бр." : "к-т", qty: l.qty, pc: l.pc, mat: 0, total: Math.round(l.qty * l.pc * 100) / 100 }));
   let cart = cartGet();
-  const other = cart.find(x => x.client && item.client && x.client.trim() !== item.client);
-  if (other && !offerSure) { offerSure = true; note(`<b>В списъка има позиции за „${esc(other.client)}“.</b> Натисни пак, за да започнеш нов списък за „${esc(item.client)}“.`); return; }
+  const other = cart.find(x => x.client && client && x.client.trim() !== client);
+  if (other && !offerSure) { offerSure = true; note(`<b>В списъка има позиции за „${esc(other.client)}“.</b> Натисни пак, за да започнеш нов списък за „${esc(client)}“.`); return; }
   if (other) cart = [];
   offerSure = false;
-  const i = cart.findIndex(x => x.calcId === item.calcId);
-  if (i >= 0) cart[i] = item; else cart.push(item);
+  // старите редове на тази оферта (и стария общ ред) се махат и се слагат новите на същото място
+  const i = cart.findIndex(x => x.calcId === idp || String(x.calcId).startsWith(idp + "-"));
+  const rest = cart.filter(x => !(x.calcId === idp || String(x.calcId).startsWith(idp + "-")));
+  cart = i >= 0 ? [...rest.slice(0, i), ...items, ...rest.slice(i)] : [...rest, ...items];
   try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {}
   if (await copyText(cartText(cart))) { note(`✓ ${i >= 0 ? "Обновено" : "Добавено"} – в списъка има ${cart.length} поз. Копирано е – постави го в бланката за оферти (Ctrl+V).`); }
   else { note("Добавено в списъка, но копирането не стана. Натисни пак."); }
@@ -400,8 +413,7 @@ function renderPrint() {
   <table><thead><tr><th>Детайл</th><th>Лист мм</th><th>Бр.</th></tr></thead><tbody>
   ${r.parts.map(({ p, c }) => `<tr><td>${esc(p.name)}</td><td>${esc(p.t)}</td><td>${f0(c.q)}</td></tr>`).join("")}</tbody></table>
   <table><tbody>
-  <tr><td>Изработка на CNC: ${esc(r.offer.qty)} компл. × ${eur(r.offer.pc)}</td><td style="text-align:right">${eur(r.offer.pc * r.offer.qty)}</td></tr>
-  <tr><td>Материал</td><td style="text-align:right">${eur(r.offer.mat)}</td></tr>
+  ${r.offer.lines.map(l => `<tr><td>${esc(l.desc)}${l.k === "work" ? `: ${esc(l.qty)} компл. × ${eur(l.pc)}` : ""}</td><td style="text-align:right">${eur(l.qty * l.pc)}</td></tr>`).join("")}
   <tr><td><b>Общо без ДДС</b></td><td style="text-align:right"><b>${eur(r.offer.total)}</b></td></tr>
   <tr><td>ДДС ${esc(s.vat)}%</td><td style="text-align:right">${eur(r.offer.gross - r.offer.total)}</td></tr>
   <tr><td><b>Общо с ДДС</b></td><td style="text-align:right"><b>${eur(r.offer.gross)}</b></td></tr></tbody></table>
